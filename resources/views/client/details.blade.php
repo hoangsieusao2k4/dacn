@@ -31,8 +31,9 @@
                             {{ $product->name }}
                         </h4>
                         <span class="mtext-106 cl2" id="variant-price">
-                            ${{ $product->price ?? 0 }}
+                            {{ number_format($product->price ?? 0, 0, ',', '.') }}
                         </span>
+
                         <p class="stext-102 cl3 p-t-23">
                             {{ $product->description }}
                         </p>
@@ -116,66 +117,133 @@
 @endsection
 
 @section('scripts')
+
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-
-
-            const variants = @json($product->variants ?? []);
+            // === DATA TỪ BLADE ===
+            const variants = @json($product->variants ?? []); // 👈 dữ liệu variants từ server
             console.log('Variants:', variants);
 
-            const sizeSelect = document.getElementById('select-size');
-            const colorSelect = document.getElementById('select-color');
-            const priceElement = document.getElementById('variant-price');
-            const addToCartButton = document.getElementById('add-to-cart');
-            const quantityInput = document.querySelector('input[name="num-product"]');
-            const tokenMeta = document.querySelector('meta[name="csrf-token"]');
+            // === GET ELEMENTS ===
+            const sizeSelect = document.getElementById('select-size'); // 👈 phải có trong DOM
+            const colorSelect = document.getElementById('select-color'); // 👈 phải có trong DOM
+            const priceElement = document.getElementById('variant-price'); // 👈 hiển thị giá
+            const addToCartButton = document.getElementById('add-to-cart'); // 👈 nút thêm giỏ
+            const quantityInput = document.querySelector('input[name="num-product"]'); // 👈 input số lượng
+            const tokenMeta = document.querySelector('meta[name="csrf-token"]'); // 👈 meta csrf trong layout
             const csrfToken = tokenMeta ? tokenMeta.getAttribute('content') : '';
             let selectedVariant = null;
 
+            // ---- SAFETY CHECK: nếu 1 element bắt buộc null thì log và không chạy tiếp ----
+            if (!priceElement) {
+                console.error('Element #variant-price không tồn tại');
+                return;
+            }
+            if (!sizeSelect || !colorSelect) {
+                console.error('Element select-size hoặc select-color không tồn tại');
+                return;
+            }
+            if (!addToCartButton) {
+                console.error('Element #add-to-cart không tồn tại');
+                return;
+            }
+            if (!quantityInput) {
+                console.error('Input [name="num-product"] không tồn tại');
+                return;
+            }
+
+            // === HÀM FORMAT SỐ TIỀN (VND) ===
+            function formatVND(amount) {
+                // đảm bảo amount là number
+                const num = Number(amount) || 0;
+                // Intl.NumberFormat tự lo phần phân cách và ký hiệu ₫
+                return new Intl.NumberFormat('vi-VN', {
+                    style: 'currency',
+                    currency: 'VND'
+                }).format(num);
+            }
+
+            // === HÀM CẬP NHẬT GIÁ ===
             function updatePrice() {
                 const selectedSize = sizeSelect.value;
                 const selectedColor = colorSelect.value;
-                console.log('Size đã chọn:', selectedSize);
-                console.log('Color đã chọn:', selectedColor);
+                const quantity = parseInt(quantityInput.value) || 1;
+                console.log(quantity)
 
-                // Nếu người dùng chưa chọn kích thước hoặc màu sắc
+                console.log('Size đã chọn:', selectedSize, 'Color đã chọn:', selectedColor, 'Qty:', quantity);
+
+                // Nếu chưa chọn đủ, hiển thị giá gốc product (nếu có)
                 if (!selectedSize || !selectedColor) {
-                    priceElement.innerText = `$${@json($product->price ?? 0)}`; // Giá mặc định
-                    addToCartButton.disabled = true; // Vô hiệu hóa nút
+                    // Lấy giá mặc định từ blade (product->price) — nếu muốn format dùng formatVND
+                    priceElement.innerText = formatVND({{ $product->price ?? 0 }});
+                    addToCartButton.disabled = true;
                     selectedVariant = null;
                     return;
                 }
 
-                selectedVariant = variants.find(v => v.size === selectedSize && v.color === selectedColor);
+                // Tìm variant khớp (chuẩn hoá kiểu so sánh nếu cần)
+                selectedVariant = variants.find(v => {
+                    // đảm bảo so sánh string/string, phòng trường hợp null/undefined
+                    return String(v.size) === String(selectedSize) && String(v.color) === String(
+                        selectedColor);
+                });
 
                 if (selectedVariant) {
-                    priceElement.innerText = `$${selectedVariant.price}`;
-                    addToCartButton.disabled = false; // Bật nút
+
+                    // Chuyển price về number để tính toán
+                    const unitPrice = Number(selectedVariant.price) || 0;
+                    const total = unitPrice * quantity;
+
+                    // HIỂN THỊ: mình hiển thị tổng theo yêu cầu; nếu muốn hiển thị cả đơn vị và tổng có thể tách thêm
+                    priceElement.innerText = formatVND(total);
+
+                    addToCartButton.disabled = false;
+                    console.log('Variant đã chọn:', selectedVariant);
                 } else {
                     priceElement.innerText = 'Không có biến thể phù hợp';
-                    addToCartButton.disabled = true; // Vô hiệu hóa nút
-                       selectedVariant = null;
+                    addToCartButton.disabled = true;
+                    selectedVariant = null;
                 }
             }
 
+            // === LẮNG NGHE SỰ KIỆN ===
+            // === LẮNG NGHE SỰ KIỆN ===
             sizeSelect.addEventListener('change', updatePrice);
             colorSelect.addEventListener('change', updatePrice);
-            updatePrice(); // Gọi lần đầu để hiển thị giá mặc định
+            quantityInput.addEventListener('input', updatePrice);
+            quantityInput.addEventListener('change', updatePrice);
 
-            function showToast(message, isError = false) {
-                // Rất đơn giản, thay bằng UI tốt hơn nếu có
-                if (isError) {
-                    alert('Lỗi: ' + message);
-                } else {
-                    alert(message);
-                }
+            // === GẮN SỰ KIỆN CHO NÚT + / - ===
+            const btnDown = document.querySelector('.btn-num-product-down');
+            const btnUp = document.querySelector('.btn-num-product-up');
+
+            if (btnDown && btnUp) {
+                btnDown.addEventListener('click', function() {
+                    let val = parseInt(quantityInput.value) || 1;
+                    // if (val > 1) quantityInput.value = val - 1;
+                    updatePrice();
+                });
+
+                btnUp.addEventListener('click', function() {
+                    let val = parseInt(quantityInput.value) || 1;
+                    // quantityInput.value = val + 1;
+                    updatePrice();
+                });
             }
+
+            // Gọi 1 lần khi load trang
+            updatePrice();
+
+
+            // === XỬ LÝ THÊM VÀO GIỎ HÀNG ===
             addToCartButton.addEventListener('click', async function(e) {
                 e.preventDefault();
+
                 if (!selectedVariant) {
-                    showToast('Vui lòng chọn size và màu', true);
+                    alert('Vui lòng chọn size và màu');
                     return;
                 }
+
                 const quantity = parseInt(quantityInput.value) || 1;
 
                 try {
@@ -193,32 +261,18 @@
                     });
 
                     const data = await resp.json();
+
                     if (!resp.ok) {
-                        showToast(data.message || 'Thêm giỏ hàng thất bại', true);
+                        alert(data.message || 'Thêm giỏ hàng thất bại');
                         return;
                     }
 
-                    // Cập nhật mini cart, hiển thị thông báo
-                    // await refreshMiniCart();
-                     window.location.href = "{{ route('cart.view') }}";
-
+                    // chuyển tới trang giỏ hàng
+                    window.location.href = "{{ route('cart.view') }}";
                 } catch (err) {
                     console.error(err);
-                    showToast('Lỗi mạng, thử lại sau', true);
+                    alert('Lỗi mạng, thử lại sau');
                 }
             });
-
-            // nút +/- số lượng
-            document.querySelector('.btn-num-product-down')?.addEventListener('click', function() {
-                let val = parseInt(quantityInput.value) || 1;
-                if (val > 1) quantityInput.value = val - 1;
-            });
-            document.querySelector('.btn-num-product-up')?.addEventListener('click', function() {
-                let val = parseInt(quantityInput.value) || 1;
-                quantityInput.value = val + 1;
-            });
-
-            // sync mini cart ngay khi load
-            refreshMiniCart();
         });
     </script>

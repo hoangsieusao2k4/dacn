@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Client\CheckoutController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 

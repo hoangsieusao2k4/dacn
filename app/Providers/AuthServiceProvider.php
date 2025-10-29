@@ -14,6 +14,8 @@ class AuthServiceProvider extends ServiceProvider
      */
     protected $policies = [
         //
+            \App\Models\Order::class => \App\Policies\OrderPolicy::class,
+
     ];
 
     /**

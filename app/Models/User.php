@@ -23,6 +23,8 @@ class User extends Authenticatable
         'password',
         'address',
         'phone',
+        'google_id',
+        'role',
     ];
 
     /**

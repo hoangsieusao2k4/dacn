@@ -62,4 +62,7 @@ class Product extends Model
     {
         return $this->hasOne(ProductImage::class)->where('is_main', true);
     }
+    protected $casts = [
+        'price' => 'float',
+    ];
 }

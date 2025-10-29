@@ -35,6 +35,12 @@ return [
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
+    'casso' => [
+        'client_id' => env('CASSO_CLIENT_ID'),
+        'hmac_secret' => env('CASSO_HMAC_SECRET'),
+        'webhook_url' => env('CASSO_WEBHOOK_URL'),
+    ],
+
 
 
 ];

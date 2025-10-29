@@ -80,9 +80,9 @@
                     </div>
 
                     <a class="icon-header-item cl2 hov-cl1 trans-04 p-l-22 p-r-11 icon-header-noti "
-                    >
+                        href="{{ route('cart.view') }}">
                         <i class="zmdi zmdi-shopping-cart"></i>
-                </a>
+                    </a>
 
                     <a href="#" class="icon-header-item cl2 hov-cl1 trans-04 p-l-22 p-r-11 icon-header-noti"
                         data-notify="0">
@@ -142,6 +142,7 @@
                 ">Đăng
                                         xuất</button>
                                 </form>
+                                <a href="{{ route('orders.index') }}">Đơn hàng của tôi</a>
                             </div>
                         </div>
                     @else
@@ -274,5 +275,3 @@
         </div>
     </div>
 </header>
-
-
